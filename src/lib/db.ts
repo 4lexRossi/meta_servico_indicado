@@ -405,3 +405,88 @@ export async function setProfessionalVerificationToken(
     emailVerificationExpires: expires,
   });
 }
+
+/**
+ * Set password reset token and/or 6-digit SMS code
+ */
+export async function setProfessionalResetToken(
+  id: string,
+  token?: string,
+  expires?: string,
+  code?: string
+): Promise<Professional | null> {
+  return await updateProfessional(id, {
+    resetPasswordToken: token,
+    resetPasswordExpires: expires,
+    resetPasswordCode: code,
+  });
+}
+
+/**
+ * Find professional by password reset token
+ */
+export async function getProfessionalByResetToken(token: string): Promise<Professional | null> {
+  const clean = token?.trim();
+  if (!clean) return null;
+
+  const foundInMemory = inMemoryDb.find((p) => p.resetPasswordToken === clean);
+  if (foundInMemory) return foundInMemory;
+
+  if (docClient) {
+    try {
+      const allPros = await getProfessionals();
+      const match = allPros.find((p) => p.resetPasswordToken === clean);
+      if (match) return match;
+    } catch (err) {
+      console.warn('⚠️ Erro ao buscar token de redefinição no DynamoDB:', err);
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Find professional by phone number and 6-digit SMS reset code
+ */
+export async function getProfessionalByResetCode(phone: string, code: string): Promise<Professional | null> {
+  const cleanPhone = phone.replace(/\D/g, '');
+  const cleanCode = code.trim();
+  if (!cleanPhone || !cleanCode) return null;
+
+  const matchesPro = (p: Professional) => {
+    const pPhone = p.phone.replace(/\D/g, '');
+    const phoneMatches = pPhone === cleanPhone || pPhone.endsWith(cleanPhone) || cleanPhone.endsWith(pPhone);
+    const codeMatches = p.resetPasswordCode === cleanCode;
+    return phoneMatches && codeMatches;
+  };
+
+  const foundInMemory = inMemoryDb.find(matchesPro);
+  if (foundInMemory) return foundInMemory;
+
+  if (docClient) {
+    try {
+      const allPros = await getProfessionals();
+      const match = allPros.find(matchesPro);
+      if (match) return match;
+    } catch (err) {
+      console.warn('⚠️ Erro ao buscar código de redefinição no DynamoDB:', err);
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Complete password reset for a professional, updating their password and clearing tokens
+ */
+export async function resetProfessionalPassword(
+  proId: string,
+  newPasswordHash: string
+): Promise<Professional | null> {
+  return await updateProfessional(proId, {
+    passwordHash: newPasswordHash,
+    resetPasswordToken: undefined,
+    resetPasswordExpires: undefined,
+    resetPasswordCode: undefined,
+  });
+}

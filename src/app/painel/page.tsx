@@ -7,7 +7,7 @@ import {
   User, Phone, Briefcase, MapPin, DollarSign, Tag, Camera,
   Image as ImageIcon, CheckCircle2, Star, Save, LogOut, ExternalLink,
   Plus, X, AlertCircle, ArrowLeft, Layers, ShieldCheck, Check,
-  Menu, ChevronDown, Mail, Lock, Eye, EyeOff
+  Menu, ChevronDown, Mail, Lock, Eye, EyeOff, KeyRound, ArrowRight
 } from 'lucide-react';
 import { Professional, PillarId, PortfolioItem } from '@/data/types';
 import { CATEGORIES_DATA, REGIONS_LIST } from '@/data/categories';
@@ -51,6 +51,21 @@ export default function ProfessionalDashboardPage() {
   const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
+
+  // Forgot Password State
+  const [isForgotOpen, setIsForgotOpen] = useState(false);
+  const [forgotIdentifier, setForgotIdentifier] = useState('');
+  const [forgotMethod, setForgotMethod] = useState<'email' | 'sms'>('email');
+  const [isSendingForgot, setIsSendingForgot] = useState(false);
+  const [forgotError, setForgotError] = useState<string | null>(null);
+  const [forgotSuccess, setForgotSuccess] = useState<{
+    message: string;
+    channel: 'email' | 'sms';
+    targetMasked?: string;
+    phone?: string;
+    devCode?: string;
+    verificationLink?: string;
+  } | null>(null);
 
   // Active Tab & Mobile Menu
   const [activeTab, setActiveTab] = useState<TabId>('geral');
@@ -101,6 +116,43 @@ export default function ProfessionalDashboardPage() {
       triggerToast('Erro de conexão ao reenviar e-mail.', 'normal');
     } finally {
       setIsResendingVerification(false);
+    }
+  };
+
+  const handleSendForgotPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setForgotError(null);
+    setForgotSuccess(null);
+    setIsSendingForgot(true);
+
+    try {
+      const res = await fetch('/api/auth/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          identifier: forgotIdentifier.trim(),
+          method: forgotMethod,
+        }),
+      });
+
+      const json = await res.json();
+      if (res.ok && json.success) {
+        setForgotSuccess({
+          message: json.message,
+          channel: json.channel,
+          targetMasked: json.targetMasked,
+          phone: json.phone,
+          devCode: json.devCode,
+          verificationLink: json.verificationLink,
+        });
+        triggerToast('✅ Solicitação enviada com sucesso!', 'success');
+      } else {
+        setForgotError(json.error || 'Erro ao processar solicitação.');
+      }
+    } catch {
+      setForgotError('Erro de conexão ao solicitar recuperação de senha.');
+    } finally {
+      setIsSendingForgot(false);
     }
   };
 
@@ -409,6 +461,18 @@ export default function ProfessionalDashboardPage() {
                   <label className="text-xs font-bold text-slate-700 block">
                     Senha de Acesso
                   </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setForgotIdentifier(loginIdentifier);
+                      setForgotError(null);
+                      setForgotSuccess(null);
+                      setIsForgotOpen(true);
+                    }}
+                    className="text-[11px] font-bold text-teal-600 hover:text-teal-700 hover:underline transition"
+                  >
+                    Esqueceu a senha?
+                  </button>
                 </div>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -457,6 +521,153 @@ export default function ProfessionalDashboardPage() {
               </Link>
             </div>
           </div>
+
+          {/* Modal: Forgot Password */}
+          {isForgotOpen && (
+            <div
+              className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
+              onClick={() => setIsForgotOpen(false)}
+            >
+              <div
+                className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl relative animate-in zoom-in-95 duration-200"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <button
+                  type="button"
+                  onClick={() => setIsForgotOpen(false)}
+                  className="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 flex items-center justify-center transition"
+                >
+                  <X size={16} />
+                </button>
+
+                <div className="text-center mb-5">
+                  <div className="w-12 h-12 rounded-2xl bg-teal-100 text-teal-700 flex items-center justify-center mx-auto mb-2 shadow-inner">
+                    <KeyRound size={22} />
+                  </div>
+                  <h3 className="text-lg font-extrabold text-slate-900">
+                    Recuperação de Senha
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Enviaremos um link por e-mail ou código via SMS para você criar uma nova senha.
+                  </p>
+                </div>
+
+                {forgotError && (
+                  <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+                    <AlertCircle size={15} className="shrink-0" />
+                    <span>{forgotError}</span>
+                  </div>
+                )}
+
+                {forgotSuccess ? (
+                  <div className="py-2 space-y-4 text-center">
+                    <div className="w-14 h-14 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto shadow-inner">
+                      <CheckCircle2 size={32} />
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-extrabold text-slate-900">
+                        {forgotSuccess.channel === 'sms' ? 'Código SMS Enviado!' : 'E-mail Enviado!'}
+                      </h4>
+                      <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
+                        {forgotSuccess.message}
+                      </p>
+                    </div>
+
+                    <div className="pt-2 flex flex-col gap-2">
+                      {forgotSuccess.channel === 'sms' ? (
+                        <Link
+                          href={`/redefinir-senha?phone=${encodeURIComponent(forgotSuccess.phone || '')}`}
+                          className="w-full py-2.5 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs shadow-md shadow-teal-700/20 transition flex items-center justify-center gap-1.5"
+                        >
+                          <span>Digitar Código SMS e Nova Senha</span>
+                          <ArrowRight size={14} />
+                        </Link>
+                      ) : (
+                        <Link
+                          href="/redefinir-senha"
+                          className="w-full py-2.5 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs shadow-md shadow-teal-700/20 transition flex items-center justify-center gap-1.5"
+                        >
+                          <span>Abrir Tela de Redefinição</span>
+                          <ArrowRight size={14} />
+                        </Link>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsForgotOpen(false);
+                          setForgotSuccess(null);
+                        }}
+                        className="text-xs font-semibold text-slate-500 hover:text-slate-700 py-1"
+                      >
+                        Voltar ao Login
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <form onSubmit={handleSendForgotPassword} className="space-y-4">
+                    <div>
+                      <label className="text-xs font-bold text-slate-700 block mb-1">
+                        WhatsApp ou E-mail da Conta
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={forgotIdentifier}
+                        onChange={(e) => setForgotIdentifier(e.target.value)}
+                        placeholder="(11) 98765-4321 ou seu@email.com"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20"
+                      />
+                    </div>
+
+                    {/* Delivery channel selector */}
+                    <div>
+                      <label className="text-xs font-bold text-slate-700 block mb-1.5">
+                        Onde deseja receber a recuperação?
+                      </label>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setForgotMethod('email')}
+                          className={`p-2.5 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-2 ${
+                            forgotMethod === 'email'
+                              ? 'border-teal-500 bg-teal-50 text-teal-700'
+                              : 'border-slate-200 text-slate-600 hover:border-teal-300'
+                          }`}
+                        >
+                          <Mail size={14} />
+                          <span>Link por E-mail</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setForgotMethod('sms')}
+                          className={`p-2.5 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-2 ${
+                            forgotMethod === 'sms'
+                              ? 'border-teal-500 bg-teal-50 text-teal-700'
+                              : 'border-slate-200 text-slate-600 hover:border-teal-300'
+                          }`}
+                        >
+                          <Phone size={14} />
+                          <span>Código por SMS</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={isSendingForgot || !forgotIdentifier.trim()}
+                      className="w-full py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm shadow-md shadow-teal-700/20 transition disabled:opacity-50 flex items-center justify-center gap-2 mt-2"
+                    >
+                      {isSendingForgot ? (
+                        <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      ) : (
+                        <span>Enviar Instruções de Recuperação</span>
+                      )}
+                    </button>
+                  </form>
+                )}
+              </div>
+            </div>
+          )}
         </div>
 
         <footer className="text-center py-4 text-xs text-slate-500">

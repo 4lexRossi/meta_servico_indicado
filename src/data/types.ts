@@ -44,6 +44,9 @@ export interface Professional {
   emailVerificationToken?: string;
   emailVerificationExpires?: string;
   passwordHash?: string;
+  resetPasswordToken?: string;
+  resetPasswordExpires?: string;
+  resetPasswordCode?: string;
   priceEstimate: string;
   experienceYears: number;
   tags: string[];

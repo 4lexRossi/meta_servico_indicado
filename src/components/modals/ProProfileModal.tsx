@@ -37,19 +37,19 @@ export function ProProfileModal({ professional: pro, onClose, onCopyPhone }: Pro
         <div className="overflow-y-auto flex-1">
 
           {/* Banner */}
-          <div className="h-32 bg-gradient-to-r from-teal-700 via-teal-800 to-slate-900" />
+          <div className="h-28 bg-gradient-to-r from-teal-700 via-teal-800 to-slate-900" />
 
           {/* Profile Header */}
-          <div className="px-6 pb-6 relative -mt-12 flex flex-col sm:flex-row items-start sm:items-end gap-4 border-b border-slate-100">
+          <div className="px-6 pt-3 pb-6 relative flex flex-col sm:flex-row items-start gap-4 border-b border-slate-100">
             <Image
               src={pro.avatar}
               alt={pro.name}
               width={96}
               height={96}
-              className="w-24 h-24 rounded-2xl object-cover border-4 border-white shadow-xl bg-white"
+              className="-mt-14 w-24 h-24 rounded-2xl object-cover border-4 border-white shadow-xl bg-white shrink-0"
               unoptimized
             />
-            <div className="flex-1">
+            <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h3 className="text-xl font-extrabold text-slate-900">{pro.name}</h3>
                 <span className="bg-teal-100 text-teal-800 text-[11px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
